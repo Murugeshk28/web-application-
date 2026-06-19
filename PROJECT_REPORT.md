@@ -1,0 +1,631 @@
+# Web Application Vulnerability Scanner for OWASP Top 10 Attacks
+### Final Year Project Report — BSc / BCA / BTech
+
+---
+
+## 1. PROJECT ABSTRACT (IEEE Format)
+
+**Title:** Web Application Vulnerability Scanner for OWASP Top 10 Attacks
+
+**Abstract:**
+Web applications are the primary targets of cyber attacks in today's digital world.
+The Open Web Application Security Project (OWASP) publishes a list of the top 10
+most critical web application security risks annually. This project presents the
+design and implementation of an automated vulnerability scanner built using Python
+that identifies key OWASP Top 10 vulnerabilities including SQL Injection (SQLi),
+Cross-Site Scripting (XSS), Cross-Site Request Forgery (CSRF), Directory Traversal,
+and Broken Authentication. The scanner crawls target web pages, extracts HTML forms,
+injects malicious payloads, and analyses HTTP responses to detect weaknesses. Results
+are persisted in a SQLite database and exported as a plain-text report. The tool is
+intended for academic study, ethical penetration testing, and developer security
+awareness. No machine learning is used; the detection logic is based on well-known
+attack signatures and error patterns aligned with OWASP guidelines.
+
+**Keywords:** OWASP, Vulnerability Scanner, SQL Injection, XSS, CSRF, Python,
+Web Security, Ethical Hacking, Penetration Testing.
+
+---
+
+## 2. PROBLEM STATEMENT
+
+Web applications handle sensitive user data including personal details, financial
+records, and login credentials. Despite this, many developers deploy applications
+without adequate security testing due to time constraints, lack of awareness, or
+high cost of commercial security tools. Manual penetration testing is time-consuming
+and requires expert knowledge. The absence of automated, affordable, and easy-to-use
+scanning tools leaves small organizations and students vulnerable to well-known attacks
+documented in the OWASP Top 10 list. This project addresses the problem by building
+an open-source, Python-based scanner that automates the detection of common web
+vulnerabilities and provides actionable reports.
+
+---
+
+## 3. OBJECTIVES OF THE PROJECT
+
+1. Design and implement an automated web vulnerability scanner using Python.
+2. Detect at least five OWASP Top 10 vulnerabilities: SQLi, XSS, CSRF, Directory
+   Traversal, and Broken Authentication.
+3. Crawl and extract all HTML form elements from target web pages automatically.
+4. Inject known attack payloads and analyse server responses for vulnerability indicators.
+5. Store all scan results in a local SQLite database for persistence and auditing.
+6. Generate a readable plain-text report after every scan.
+7. Check for missing HTTP security response headers.
+8. Keep the tool lightweight, educational, and usable without specialist configuration.
+
+---
+
+## 4. SCOPE OF THE PROJECT
+
+**In Scope:**
+- Scanning publicly accessible web applications with permission.
+- Detection of SQLi, XSS, CSRF, Directory Traversal, and Broken Authentication.
+- Form-based input testing using payload injection.
+- HTTP response analysis for error signatures and reflected content.
+- Security header inspection.
+- SQLite-based result storage and text report generation.
+
+**Out of Scope:**
+- Mobile application scanning.
+- API security testing (REST / GraphQL).
+- Machine learning or AI-based detection.
+- Real-time dashboard or web-based UI (can be added as a future enhancement).
+- Scanning of HTTPS sites with self-signed / invalid certificates.
+- Social engineering or physical security assessment.
+
+---
+
+## 5. SYSTEM ARCHITECTURE EXPLANATION
+
+The scanner follows a layered, modular architecture:
+
+**Layer 1 — Input Layer:**
+The user supplies a target URL via the command line. Basic validation ensures the
+URL is well-formed before scanning begins.
+
+**Layer 2 — Crawler Layer:**
+The `crawl_forms()` function sends an HTTP GET request to the target, parses the
+HTML using BeautifulSoup, and extracts all `<form>` elements with their action URLs,
+HTTP methods (GET/POST), and input field names. The `get_links()` function collects
+internal hyperlinks for extended crawling.
+
+**Layer 3 — Attack Modules Layer:**
+Each vulnerability has a dedicated module:
+- `scan_sqli()` — SQL Injection detection
+- `scan_xss()` — XSS detection
+- `scan_csrf()` — CSRF token absence check
+- `scan_directory_traversal()` — Path traversal detection
+- `scan_broken_auth()` — Default credential testing
+- `check_security_headers()` — HTTP header inspection
+
+**Layer 4 — Analysis Layer:**
+After injecting payloads, HTTP responses are analysed for:
+- Database error strings (SQLi)
+- Reflected payload content (XSS)
+- Missing token fields (CSRF)
+- Sensitive file content signatures (Traversal)
+- Successful login indicators (Broken Auth)
+
+**Layer 5 — Storage & Reporting Layer:**
+Findings are saved to a SQLite database (`scan_results.db`) via `save_result()`.
+A plain-text report is generated by `generate_report()` after all modules complete.
+
+---
+
+## 6. BLOCK DIAGRAM (Text-Based)
+
+```
++----------------------------------------------------------+
+|                   USER (Command Line)                    |
+|             python web_application.py <URL>              |
++-----------------------------+----------------------------+
+                              |
+                              v
++-----------------------------+----------------------------+
+|                  INPUT VALIDATION LAYER                  |
+|          Verify URL format — add http:// if missing      |
++-----------------------------+----------------------------+
+                              |
+                              v
++-----------------------------+----------------------------+
+|                   WEB CRAWLER MODULE                     |
+|  HTTP GET Request → BeautifulSoup HTML Parser            |
+|  Extract: Forms | Links | Input Fields | Methods         |
++------+--------+--------+--------+--------+--------------+
+       |        |        |        |        |
+       v        v        v        v        v
+  +--------+ +-----+ +------+ +--------+ +--------+
+  | SQLi   | | XSS | | CSRF | | Dir.   | | Broken |
+  | Module | | Mod | | Mod  | | Trav.  | | Auth   |
+  +---+----+ +--+--+ +--+---+ +---+----+ +---+----+
+      |          |       |         |           |
+      +----------+-------+---------+-----------+
+                              |
+                              v
++-----------------------------+----------------------------+
+|             RESPONSE ANALYSIS ENGINE                     |
+|  Check: Error Strings | Reflected Payloads | Redirects  |
+|         Missing Tokens | File Content Signatures        |
++-----------------------------+----------------------------+
+                              |
+                              v
++-----------------------------+----------------------------+
+|             SECURITY HEADER CHECKER                      |
+|  X-Content-Type-Options | X-Frame-Options | CSP | HSTS  |
++-----------------------------+----------------------------+
+                              |
+                              v
++-----------------------------+----------------------------+
+|         STORAGE & REPORTING LAYER                        |
+|  SQLite DB (scan_results.db) + Text Report (report.txt)  |
++----------------------------------------------------------+
+```
+
+---
+
+## 7. MODULES DESCRIPTION
+
+| Module | Function | Purpose |
+|--------|----------|---------|
+| URL Crawler | `crawl_forms()`, `get_links()` | Discovers forms and links on target pages |
+| SQL Injection | `scan_sqli()` | Injects SQL payloads; checks for DB error strings |
+| XSS Scanner | `scan_xss()` | Injects script tags; checks if reflected in response |
+| CSRF Scanner | `scan_csrf()` | Checks POST forms for missing CSRF token fields |
+| Dir. Traversal | `scan_directory_traversal()` | Injects `../` paths; looks for `/etc/passwd` content |
+| Broken Auth | `scan_broken_auth()` | Tests login forms with default credentials |
+| Header Checker | `check_security_headers()` | Verifies presence of HTTP security headers |
+| Database | `init_db()`, `save_result()` | Stores findings in SQLite |
+| Reporter | `generate_report()` | Produces timestamped text report |
+
+---
+
+## 8. ATTACKS COVERED
+
+### 8.1 SQL Injection (SQLi) — OWASP A03:2021
+**What it is:** An attacker inserts malicious SQL statements into an input field to
+manipulate the back-end database — stealing data, bypassing authentication, or
+deleting records.
+
+**How the scanner detects it:**
+- Injects payloads like `' OR '1'='1` into form fields.
+- Sends the request and scans the response for database error messages such as
+  "you have an error in your SQL syntax" or "Warning: mysql_".
+- Any matching error string is flagged as Critical.
+
+**Sample payload:** `' OR 1=1 --`
+
+---
+
+### 8.2 Cross-Site Scripting (XSS) — OWASP A03:2021
+**What it is:** Malicious scripts are injected into web pages viewed by other users.
+Attackers steal cookies, redirect users, or perform actions on their behalf.
+
+**How the scanner detects it (Reflected XSS):**
+- Injects payloads like `<script>alert('XSS')</script>` into form inputs.
+- Checks if the exact payload appears in the HTTP response body (reflected).
+- Reflected XSS is flagged as High severity.
+
+**Sample payload:** `<img src=x onerror=alert('XSS')>`
+
+---
+
+### 8.3 Cross-Site Request Forgery (CSRF) — OWASP A01:2021
+**What it is:** A malicious website tricks a logged-in user's browser into sending
+an unintended request to a trusted web application.
+
+**How the scanner detects it:**
+- Crawls all POST forms on the target page.
+- Checks each form for a hidden input field named `csrf`, `token`, `_token`, etc.
+- Forms without any CSRF token are flagged as Medium severity.
+
+---
+
+### 8.4 Directory Traversal — OWASP A01:2021
+**What it is:** An attacker manipulates file path parameters to access restricted
+files outside the web root directory (e.g., `/etc/passwd` on Linux).
+
+**How the scanner detects it:**
+- Appends traversal sequences (`../../../../etc/passwd`) to URL query parameters.
+- Checks the response for known file content signatures like `root:x:0:0`.
+- Flagged as Critical if sensitive file content is found.
+
+**Sample payload:** `../../../../etc/passwd`
+
+---
+
+### 8.5 Broken Authentication — OWASP A07:2021
+**What it is:** Weak or default credentials allow attackers to gain unauthorised
+access to accounts or administrative interfaces.
+
+**How the scanner detects it:**
+- Identifies login forms by looking for username + password field combinations.
+- Attempts login with a list of common default credentials (admin/admin, admin/password, etc.).
+- Analyses the response for success keywords (dashboard, logout, welcome) absent of
+  failure keywords (invalid, incorrect).
+- Flagged as Critical if a default credential is accepted.
+
+---
+
+## 9. TOOLS & TECHNOLOGIES USED
+
+| Tool / Technology | Version | Purpose |
+|-------------------|---------|---------|
+| Python 3.x | 3.8+ | Core programming language |
+| requests | 2.28+ | HTTP request sending and response handling |
+| BeautifulSoup4 | 4.11+ | HTML parsing and form extraction |
+| SQLite3 | Built-in | Local database for storing scan results |
+| Flask | 2.x | (Optional) Web UI for report display |
+| urllib.parse | Built-in | URL parsing, encoding, and manipulation |
+| datetime | Built-in | Timestamping scan results and reports |
+| sys / os | Built-in | Command-line arguments and OS interaction |
+
+**Install dependencies:**
+```bash
+pip install requests beautifulsoup4 flask
+```
+
+**Safe Test Targets (legal, intentionally vulnerable):**
+- http://testphp.vulnweb.com  (Acunetix demo site)
+- http://zero.webappsecurity.com  (WebApp Security demo)
+- DVWA (Damn Vulnerable Web App) — run locally via Docker
+
+---
+
+## 10. ALGORITHM / WORKFLOW (Step-by-Step)
+
+```
+STEP 1: Accept target URL from command line.
+STEP 2: Validate and normalise the URL (add http:// if missing).
+STEP 3: Initialise the SQLite database (create table if not exists).
+
+STEP 4: CRAWLER PHASE
+        4a. Send HTTP GET request to target URL.
+        4b. Parse HTML response using BeautifulSoup.
+        4c. Extract all <form> elements:
+            - action attribute (where form submits)
+            - method attribute (GET or POST)
+            - all input/textarea/select fields with names and types
+
+STEP 5: SQL INJECTION MODULE
+        5a. For each form, build a data dict with SQL payload in all text fields.
+        5b. Submit form using GET or POST.
+        5c. Check response body for SQL error strings.
+        5d. If error found → log as Critical → save to DB.
+
+STEP 6: XSS MODULE
+        6a. For each form, inject XSS payload into all fields.
+        6b. Submit form.
+        6c. Check if payload is reflected verbatim in response.
+        6d. If found → log as High → save to DB.
+
+STEP 7: CSRF MODULE
+        7a. For each POST form, inspect all input fields.
+        7b. Check for CSRF token field names (csrf, token, _token, etc.).
+        7c. If missing → log as Medium → save to DB.
+
+STEP 8: DIRECTORY TRAVERSAL MODULE
+        8a. Parse URL query parameters.
+        8b. For each parameter, replace value with traversal payload.
+        8c. Send request with modified URL.
+        8d. Check response for sensitive file signatures.
+        8e. If found → log as Critical → save to DB.
+
+STEP 9: BROKEN AUTHENTICATION MODULE
+        9a. Identify login forms (has username + password fields).
+        9b. Attempt login with each default credential pair.
+        9c. Check response for success keywords vs failure keywords.
+        9d. If login seems successful → log as Critical → save to DB.
+
+STEP 10: SECURITY HEADER CHECK
+         10a. Send a GET request and inspect response headers.
+         10b. Check for: X-Content-Type-Options, X-Frame-Options,
+              X-XSS-Protection, HSTS, CSP, Referrer-Policy.
+         10c. Log any missing header as Low severity.
+
+STEP 11: REPORT GENERATION
+         11a. Collect all findings into a list.
+         11b. Write a timestamped plain-text report file.
+         11c. Print summary to console.
+
+STEP 12: END
+```
+
+---
+
+## 11. SAMPLE PYTHON CODE SNIPPETS
+
+### 11.1 URL Scanning (Crawling Forms)
+```python
+def crawl_forms(url):
+    resp = requests.get(url, timeout=10)
+    soup = BeautifulSoup(resp.content, "html.parser")
+    forms = []
+    for form in soup.find_all("form"):
+        form_details = {
+            "action": form.attrs.get("action", "").strip(),
+            "method": form.attrs.get("method", "get").lower(),
+            "inputs": []
+        }
+        for tag in form.find_all(["input", "textarea"]):
+            form_details["inputs"].append({
+                "type": tag.attrs.get("type", "text"),
+                "name": tag.attrs.get("name", "")
+            })
+        forms.append(form_details)
+    return forms
+```
+
+### 11.2 Payload Injection (SQL Injection)
+```python
+SQL_PAYLOADS = ["'", "' OR '1'='1", "' OR 1=1 --"]
+
+def scan_sqli(url):
+    forms = crawl_forms(url)
+    for form in forms:
+        action = urljoin(url, form["action"]) or url
+        for payload in SQL_PAYLOADS:
+            data = {inp["name"]: payload for inp in form["inputs"]}
+            if form["method"] == "post":
+                resp = requests.post(action, data=data, timeout=10)
+            else:
+                resp = requests.get(action, params=data, timeout=10)
+            # Check response for SQL errors
+            if "sql syntax" in resp.text.lower():
+                print(f"[CRITICAL] SQLi found at {action}")
+```
+
+### 11.3 Response Analysis (XSS)
+```python
+XSS_PAYLOADS = ["<script>alert('XSS')</script>", "<img src=x onerror=alert(1)>"]
+
+def scan_xss(url):
+    forms = crawl_forms(url)
+    for form in forms:
+        action = urljoin(url, form["action"]) or url
+        for payload in XSS_PAYLOADS:
+            data = {inp["name"]: payload for inp in form["inputs"]}
+            resp = requests.post(action, data=data, timeout=10)
+            # If payload is present in response → Reflected XSS
+            if payload in resp.text:
+                print(f"[HIGH] XSS detected at {action} — Payload reflected")
+```
+
+---
+
+## 12. OUTPUT SCREENS EXPLANATION
+
+### Screen 1 — Scanner Start Banner
+```
+=================================================================
+  WEB APPLICATION VULNERABILITY SCANNER
+  OWASP Top 10 — Final Year Project
+=================================================================
+  Target : http://testphp.vulnweb.com
+  Time   : 2025-06-19 10:30:00
+=================================================================
+```
+Displays target URL and timestamp to confirm scan has begun.
+
+### Screen 2 — SQL Injection Results
+```
+[*] Starting SQL Injection Scan...
+    [CRITICAL] SQL Injection detected at http://testphp.vulnweb.com/search.php
+               with payload: ' OR '1'='1
+```
+Shows the exact vulnerable endpoint and the payload that triggered the vulnerability.
+
+### Screen 3 — XSS Results
+```
+[*] Starting XSS Scan...
+    [HIGH] XSS vulnerability detected at http://testphp.vulnweb.com/comment.php
+           with payload: <script>alert('XSS')</script>
+```
+
+### Screen 4 — CSRF Results
+```
+[*] Starting CSRF Scan...
+    [MEDIUM] CSRF token missing in POST form at: /submit.php
+```
+
+### Screen 5 — Security Headers
+```
+[*] Checking Security Headers...
+    [OK]  X-Content-Type-Options: nosniff
+    [LOW] Missing security header: X-Frame-Options (expected: DENY or SAMEORIGIN)
+    [LOW] Missing security header: Content-Security-Policy (expected: ...)
+```
+
+### Screen 6 — Scan Summary
+```
+[+] Scan complete.
+[+] Total vulnerabilities found: 7
+[+] Report saved to: report_2025-06-19_10-30-45.txt
+```
+
+### Screen 7 — Report File (report_*.txt)
+A timestamped text file containing all findings with severity levels, affected URLs,
+and the payloads used — ready for submission or review.
+
+---
+
+## 13. ADVANTAGES & LIMITATIONS
+
+### Advantages
+1. **Free & Open Source** — No licensing cost; fully customisable.
+2. **Modular Design** — Each attack type is an independent module; easy to extend.
+3. **Automated Scanning** — No manual payload entry; scanner runs end-to-end.
+4. **OWASP Aligned** — Targets the most critical and widely known vulnerabilities.
+5. **Persistent Storage** — SQLite database preserves all scan history.
+6. **Lightweight** — No heavy frameworks; runs on any machine with Python 3.
+7. **Educational Value** — Source code is well-commented and beginner-friendly.
+8. **Report Generation** — Produces a ready-to-share report after every scan.
+
+### Limitations
+1. **No JavaScript Rendering** — Cannot detect DOM-based XSS (requires a headless browser).
+2. **Single Page Scanning** — Does not recursively crawl the entire website by default.
+3. **False Positives** — Error keyword matching may trigger false alarms on some sites.
+4. **No Authenticated Scanning** — Cannot scan pages behind a logged-in session cookie.
+5. **Rate Limiting** — Does not handle CAPTCHAs or anti-bot measures.
+6. **No HTTPS Certificate Bypass** — Sites with self-signed certs may cause errors.
+7. **Limited OWASP Coverage** — Only 5 of Top 10 categories are implemented.
+8. **No Parallel Scanning** — Modules run sequentially; slow on large sites.
+
+---
+
+## 14. FUTURE ENHANCEMENTS
+
+1. **Recursive Crawler** — Automatically follow all internal links and scan every page.
+2. **Headless Browser Integration** — Use Selenium or Playwright to detect DOM-based XSS.
+3. **Flask Web Dashboard** — Add a browser-based UI to submit URLs, view live results,
+   and browse historical scans.
+4. **Authenticated Session Scanning** — Accept cookies or login credentials to scan
+   pages behind authentication.
+5. **SSRF & XXE Detection** — Add modules for Server-Side Request Forgery and
+   XML External Entity injection.
+6. **PDF Report Generation** — Use ReportLab or WeasyPrint to export professional PDF reports.
+7. **REST API Mode** — Expose the scanner as a REST API so it can be integrated into
+   CI/CD pipelines for DevSecOps workflows.
+8. **CVE Database Integration** — Cross-reference found vulnerabilities with the CVE
+   database for severity scoring (CVSS).
+9. **Rate Limiting & Stealth Mode** — Add configurable delay between requests to avoid
+   triggering WAFs.
+10. **Email Alerts** — Send automated email notifications when Critical vulnerabilities
+    are discovered during a scheduled scan.
+
+---
+
+## 15. CONCLUSION
+
+This project demonstrates the design and implementation of a Python-based automated
+web application vulnerability scanner targeting five critical OWASP Top 10 attack
+categories: SQL Injection, Cross-Site Scripting, CSRF, Directory Traversal, and
+Broken Authentication. The tool operates by crawling HTML forms, injecting known
+attack payloads, and analysing HTTP responses for vulnerability indicators — all
+without requiring any machine learning or external security platforms.
+
+The scanner serves dual purposes: as an academic demonstration of web security
+concepts and as a practical educational tool for developers to understand how
+attackers exploit common vulnerabilities. By making the tool open-source and modular,
+it is easy to extend with additional OWASP categories in the future.
+
+Ethical use of this tool — with explicit written permission from the target system
+owner — is essential. The knowledge gained through this project bridges the gap
+between theoretical cyber security education and real-world penetration testing
+practice, making it a valuable contribution to the final year curriculum.
+
+---
+
+## 16. VIVA QUESTIONS & ANSWERS
+
+**Q1. What is OWASP and why is it important?**
+OWASP (Open Web Application Security Project) is a non-profit foundation that
+publishes free resources to improve web application security. Its Top 10 list
+identifies the most critical web security risks and is widely used as the benchmark
+for security testing and secure development practices.
+
+---
+
+**Q2. What is SQL Injection and how does your scanner detect it?**
+SQL Injection occurs when user-supplied input is embedded directly into a SQL query
+without sanitisation, allowing attackers to manipulate database operations. The
+scanner injects malicious SQL strings like `' OR 1=1 --` into form fields and checks
+the server's response for database error messages such as "you have an error in your
+SQL syntax." If such messages appear, the field is confirmed vulnerable.
+
+---
+
+**Q3. What is the difference between Reflected XSS and Stored XSS?**
+Reflected XSS — The malicious script is embedded in the URL or form input and
+immediately reflected back in the server response. Only the user who submits the
+request is affected. Stored XSS — The script is saved in the database and served
+to every user who views the affected page, making it more dangerous. This scanner
+detects Reflected XSS only.
+
+---
+
+**Q4. How does your CSRF scanner work?**
+The scanner looks at all POST form elements on a page and checks whether any input
+field name contains keywords like "csrf", "token", or "_token". If no such field
+exists, the form lacks CSRF protection and is flagged as vulnerable. Without a unique
+token, an attacker can craft a malicious page that silently submits the form on behalf
+of a logged-in victim.
+
+---
+
+**Q5. What is Directory Traversal and what payload did you use?**
+Directory Traversal (also called Path Traversal) exploits insufficient input
+validation on file path parameters to access files outside the intended web root.
+The scanner uses payloads like `../../../../etc/passwd` and checks responses for
+content like `root:x:0:0`, which would only be present if the server returned the
+actual `/etc/passwd` file.
+
+---
+
+**Q6. What is Broken Authentication?**
+Broken Authentication refers to weaknesses in login mechanisms — such as default
+or weak passwords, no account lockout, or insecure session management — that allow
+attackers to compromise user accounts. The scanner tests login forms with common
+default credentials (admin/admin, admin/password, etc.) and flags a form as vulnerable
+if the response contains success indicators like "dashboard" or "welcome."
+
+---
+
+**Q7. Why did you choose Python for this project?**
+Python is ideal for this type of project because: (1) the `requests` library makes
+HTTP interaction simple and readable, (2) `BeautifulSoup` provides powerful HTML
+parsing, (3) the built-in `sqlite3` and `urllib` modules reduce external dependencies,
+and (4) Python syntax is clean and accessible for academic review. It is the most
+widely used language for security scripting and penetration testing tools.
+
+---
+
+**Q8. What is BeautifulSoup and how is it used in this project?**
+BeautifulSoup is a Python library for parsing HTML and XML documents. In this project,
+it is used to: (1) find all `<form>` elements in a web page's HTML, (2) extract form
+`action` and `method` attributes, and (3) collect all `<input>`, `<textarea>`, and
+`<select>` field names and types — which are then used to construct payload-filled
+requests.
+
+---
+
+**Q9. How do you store and report scan results?**
+All vulnerability findings are stored in a local SQLite database (`scan_results.db`)
+using the `save_result()` function. Each record includes the scan date, target URL,
+vulnerability type, severity level, description, and the payload used. After the scan,
+`generate_report()` reads all findings and writes a timestamped plain-text report file.
+
+---
+
+**Q10. What are the ethical and legal considerations of using this scanner?**
+This tool must only be used on web applications for which you have explicit written
+permission from the owner. Unauthorised scanning of websites is illegal under laws
+such as the Computer Misuse Act (UK), the Computer Fraud and Abuse Act (USA), and
+equivalent legislation in other countries. For safe practice, only test against
+intentionally vulnerable targets like DVWA, WebGoat, or testphp.vulnweb.com.
+
+---
+
+**Q11. What HTTP security headers does your scanner check for?**
+The scanner checks for: (1) `X-Content-Type-Options` — prevents MIME sniffing,
+(2) `X-Frame-Options` — prevents clickjacking, (3) `X-XSS-Protection` — activates
+browser XSS filter, (4) `Strict-Transport-Security` (HSTS) — enforces HTTPS,
+(5) `Content-Security-Policy` (CSP) — controls resource loading, and
+(6) `Referrer-Policy` — limits referrer information leakage.
+
+---
+
+**Q12. What is the difference between GET and POST form submission in your scanner?**
+GET forms append parameters to the URL (visible in the browser address bar), while
+POST forms send data in the request body (not visible in the URL). The scanner checks
+the `method` attribute of each form and uses `requests.get()` with `params=` for GET
+forms and `requests.post()` with `data=` for POST forms, ensuring payloads are sent
+in the correct format for each case.
+
+---
+
+## 17. GITHUB README.md CONTENT
+
+See the file `README.md` in this folder for the complete GitHub README.
+
+---
+
+*End of Project Report*
