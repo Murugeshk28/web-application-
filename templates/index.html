@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Application Vulnerability Scanner</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════
+       NAVBAR
+  ══════════════════════════════════════ -->
+  <nav class="navbar">
+    <div class="nav-brand">
+      <span class="nav-icon">🛡️</span>
+      <span class="nav-title">VulnScanner</span>
+    </div>
+    <div class="nav-links">
+      <span class="nav-badge">Final Year Project</span>
+    </div>
+  </nav>
+
+  <!-- ══════════════════════════════════════
+       HERO / HOME SECTION
+  ══════════════════════════════════════ -->
+  <section class="hero" id="hero">
+    <!-- Animated grid background -->
+    <div class="grid-bg" aria-hidden="true"></div>
+
+    <div class="hero-content">
+      <!-- Icon cluster -->
+      <div class="hero-icons" aria-hidden="true">
+        <span class="hi hi-1">🔒</span>
+        <span class="hi hi-2">🐛</span>
+        <span class="hi hi-3">🛡️</span>
+      </div>
+
+      <h1 class="hero-title">
+        Web Application<br />
+        <span class="gradient-text">Vulnerability Scanner</span>
+      </h1>
+      <p class="hero-sub">
+        Scan websites for common security vulnerabilities — SQL Injection, XSS,
+        Open Ports, Directory Traversal, and more.
+      </p>
+
+      <!-- ── URL Input Card ── -->
+      <div class="input-card" id="inputCard">
+        <label for="targetUrl" class="input-label">
+          <span class="label-icon">🎯</span> Target URL
+        </label>
+        <div class="url-row">
+          <input
+            type="url"
+            id="targetUrl"
+            class="url-input"
+            placeholder="https://example.com"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="btn btn-clear" id="btnClear" title="Clear">✕</button>
+        </div>
+
+        <!-- ── Scan Options ── -->
+        <div class="scan-options">
+          <p class="options-title">Select Scan Types</p>
+
+          <label class="check-all-wrap">
+            <input type="checkbox" id="chkAll" />
+            <span class="check-box"></span>
+            <span class="check-label all-label">⚡ Scan All</span>
+          </label>
+
+          <div class="checks-grid">
+            <label class="check-wrap">
+              <input type="checkbox" name="test" value="sqli" />
+              <span class="check-box"></span>
+              <span class="check-label">
+                <span class="vuln-icon">💉</span> SQL Injection
+              </span>
+            </label>
+            <label class="check-wrap">
+              <input type="checkbox" name="test" value="xss" />
+              <span class="check-box"></span>
+              <span class="check-label">
+                <span class="vuln-icon">📜</span> Cross-Site Scripting (XSS)
+              </span>
+            </label>
+            <label class="check-wrap">
+              <input type="checkbox" name="test" value="ports" />
+              <span class="check-box"></span>
+              <span class="check-label">
+                <span class="vuln-icon">🔌</span> Open Ports
+              </span>
+            </label>
+            <label class="check-wrap">
+              <input type="checkbox" name="test" value="traversal" />
+              <span class="check-box"></span>
+              <span class="check-label">
+                <span class="vuln-icon">📂</span> Directory Traversal
+              </span>
+            </label>
+            <label class="check-wrap">
+              <input type="checkbox" name="test" value="headers" />
+              <span class="check-box"></span>
+              <span class="check-label">
+                <span class="vuln-icon">📋</span> Insecure Headers
+              </span>
+            </label>
+            <label class="check-wrap">
+              <input type="checkbox" name="test" value="csrf" />
+              <span class="check-box"></span>
+              <span class="check-label">
+                <span class="vuln-icon">🔐</span> CSRF
+              </span>
+            </label>
+            <label class="check-wrap">
+              <input type="checkbox" name="test" value="auth" />
+              <span class="check-box"></span>
+              <span class="check-label">
+                <span class="vuln-icon">🔑</span> Broken Auth
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- ── Action Buttons ── -->
+        <div class="action-row">
+          <button class="btn btn-primary" id="btnScan">
+            <span class="btn-icon">🚀</span> Start Scan
+          </button>
+          <button class="btn btn-secondary" id="btnReset" style="display:none;">
+            <span class="btn-icon">🔄</span> New Scan
+          </button>
+        </div>
+      </div><!-- /input-card -->
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════
+       PROGRESS SECTION
+  ══════════════════════════════════════ -->
+  <section class="progress-section" id="progressSection" style="display:none;">
+    <div class="progress-card">
+      <div class="progress-header">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <h2 class="progress-title">Scanning in Progress</h2>
+      </div>
+
+      <p class="progress-url" id="progressUrl"></p>
+
+      <!-- Progress bar -->
+      <div class="pbar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="pbarTrack">
+        <div class="pbar-fill" id="pbarFill"></div>
+        <span class="pbar-pct" id="pbarPct">0%</span>
+      </div>
+
+      <!-- Live log messages -->
+      <div class="log-box" id="logBox" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════
+       RESULTS SECTION
+  ══════════════════════════════════════ -->
+  <section class="results-section" id="resultsSection" style="display:none;">
+    <div class="results-header">
+      <h2 class="results-title">
+        <span>📊</span> Scan Results
+      </h2>
+      <div class="results-meta" id="resultsMeta"></div>
+    </div>
+
+    <!-- Summary badges -->
+    <div class="summary-row" id="summaryRow"></div>
+
+    <!-- Result cards -->
+    <div class="cards-grid" id="cardsGrid"></div>
+
+    <!-- Report download -->
+    <div class="report-section" id="reportSection">
+      <div class="report-card">
+        <div class="report-info">
+          <span class="report-icon">📄</span>
+          <div>
+            <p class="report-label">Download Full Report</p>
+            <p class="report-filename" id="reportFilename">vuln_report_&lt;timestamp&gt;.txt</p>
+          </div>
+        </div>
+        <button class="btn btn-download" id="btnDownload">
+          ⬇️ Download TXT Report
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════
+       ERROR TOAST
+  ══════════════════════════════════════ -->
+  <div class="toast" id="toast" role="alert" aria-live="assertive">
+    <span class="toast-icon">⚠️</span>
+    <span id="toastMsg"></span>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       FOOTER
+  ══════════════════════════════════════ -->
+  <footer class="footer">
+    <div class="footer-icons" aria-hidden="true">
+      <span>🛡️</span>
+      <span>🔒</span>
+      <span>🐛</span>
+    </div>
+    <p class="footer-text">Final Year Cyber Security Project</p>
+    <p class="footer-dev">Developed by <strong>Murugesh</strong></p>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

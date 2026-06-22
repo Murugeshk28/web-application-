@@ -1,0 +1,12 @@
+=================================================================
+  WEB APPLICATION VULNERABILITY SCANNER — SCAN REPORT
+=================================================================
+  Target URL : http://testphp.vulnweb.com
+  Scan Date  : 2026-06-20 12:23:22
+=================================================================
+
+  No vulnerabilities were detected.
+=================================================================
+  Disclaimer: This tool is for educational purposes only.
+  Always obtain written permission before scanning any target.
+=================================================================
